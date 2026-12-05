@@ -20841,9 +20841,9 @@ class MidiInput():
 class VailAdapter():
     midiout = None
     output_port_name = ''               # the MIDI port midiout has open
-    volume_sent = None                  # last CC8 value, to skip repeats
+    volume_sent = None                  # last CC64 value, to skip repeats
     # What the product string, and so the MIDI port's name, of a device
-    # taking the sidetone level on CC8 contains (see send_volume).
+    # taking the sidetone level on CC64 contains (see send_volume).
     vail_audio_adapter = 'Vail Audio'
     # Its keyer mode in which it keys nothing itself, sending the paddles
     # as they are, the dit as note 1 and the dah as note 2, for the app's
@@ -20913,7 +20913,7 @@ class VailAdapter():
             note = round(69 + 12 * math.log2(pitch/440))
             cls.send_message([0xB0, 2, note])
         else:
-            cls.send_message([0xB0, 9, pitch // 10])
+            cls.send_message([0xB0, 65, pitch // 10])
 
     @classmethod
     def send_keyer_speed(cls):
@@ -20948,11 +20948,11 @@ class VailAdapter():
 
     @classmethod
     def send_volume(cls, audio=None):
-        # CC8 is the adapter's sidetone level in half dB steps below full
+        # CC64 is the adapter's sidetone level in half dB steps below full
         # scale, 127 being full scale, 0 off. The adapter scales it by
         # the computer's volume for it, as it does the received audio.
         # Only a device whose product string has vail_audio_adapter in it
-        # takes CC8 so.
+        # takes CC64 so.
         if cls.vail_audio_adapter not in cls.output_port_name:
             return
         if audio is None:
@@ -20967,7 +20967,7 @@ class VailAdapter():
             return
         if cls.midiout:
             cls.volume_sent = value
-        cls.send_message([0xB0, 8, value])
+        cls.send_message([0xB0, 64, value])
 
 # Not supported yet
 #    @classmethod
