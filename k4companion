@@ -18665,9 +18665,11 @@ class CW(Digital):
             self.vail_mode_dropdown.value(Keyer.get_vail_keyer_mode())
             self._show(self.keyer_settings_frame, self.vail_mode_frame, 2, 0)
             if Keyer.vail_passthrough():
+                self._hide(self.vail_mode_frame, self.vail_paddle_swap_frame)
                 self.keyer_mode_dropdown.value(Keyer.get_keyer_mode())
                 self._show(self.keyer_settings_frame, self.keyer_mode_frame, 3, 0)
             else:
+                self._show(self.vail_mode_frame, self.vail_paddle_swap_frame, 0, 0)
                 self._hide(self.keyer_settings_frame, self.keyer_mode_frame)
         else:
             self.dit_paddle_note_frame.setTitle('Dit Paddle Note')
@@ -18860,10 +18862,14 @@ class CW(Digital):
         self.keyer_mode_dropdown.value(keyer_mode)
         self.keyer_memory_delay_percent_settings()
 
-        # A Vail adapter's own keyer mode (see VailAdapter.keyer_modes).
+        # A Vail adapter's own keyer mode (see VailAdapter.keyer_modes),
+        # under its own Paddle Swap, shown out of Passthrough.
         self.vail_mode_frame, vail_grid = self._plain_frame()
+        self.vail_paddle_swap_frame = self.vail_paddle_swap_settings()
+        vail_grid.addWidget(self.vail_paddle_swap_frame, 0, 0,
+                            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         frame, _ = qt_group_box('Vail Mode', self.label_font())
-        vail_grid.addWidget(frame, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        vail_grid.addWidget(frame, 1, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.vail_mode_dropdown = self._dropdown(frame, self.on_select_vail_mode, 'left')
         self.vail_mode_dropdown.values(VailAdapter.keyer_modes)
         self.vail_mode_dropdown.value(Keyer.get_vail_keyer_mode())
@@ -18889,6 +18895,22 @@ class CW(Digital):
             'selections': selections,
             'width': 7, 'bg': self.bg, 'fg': self.fg, 'font': self.font(),
         })
+        return frame
+
+    def vail_paddle_swap_settings(self):
+        # A Vail adapter's own paddle orientation, for its own keyer: in
+        # Passthrough the app's keyer keys, and the K4's orientation,
+        # paddle_swap_settings', is the one followed. Kept here, the
+        # adapter being sent it (see VailAdapter.send_paddle_swap).
+        frame, _ = qt_group_box('Paddle Swap', self.label_font())
+        toggle = ToggleWidget(self, frame, {
+            'selections': [{'text': 'Normal'}, {'text': 'Reverse'}],
+            'initialindex': 1 if Keyer.get_vail_paddles_reversed() else 0,
+            'width': 7, 'bg': self.bg, 'fg': self.fg, 'font': self.font(),
+        })
+        # After the toggle's own, which moves it on to the other.
+        toggle.button.clicked.connect(
+            lambda: Keyer.set_vail_paddles_reversed(toggle.index == 1))
         return frame
 
     def fill_keyer_modes(self):
@@ -20904,6 +20926,12 @@ class VailAdapter():
         cls.send_message([0xB0, 1, val])
 
     @classmethod
+    def send_paddle_swap(cls):
+        # CC3: 0 the paddles as they are, 0x40 the dit and dah swapped,
+        # for the adapter's own keyer.
+        cls.send_message([0xB0, 3, 0x40 if Keyer.get_vail_paddles_reversed() else 0])
+
+    @classmethod
     def send_keyer_mode(cls):
         for i, mode in enumerate(cls.keyer_modes):
             if mode == Keyer.vail_keyer_mode:
@@ -20952,6 +20980,7 @@ class VailAdapter():
         cls.send_pitch()
         cls.send_keyer_speed()
         cls.send_keyer_mode()
+        cls.send_paddle_swap()
         cls.send_volume()
 #        cls.send_request_midi_timing()
 
@@ -22999,6 +23028,17 @@ class Keyer():
         Settings.main().put_save('Keyer', 'vail_adapter_keyer_mode', mode)
         VailAdapter.send_keyer_mode()
         VailAdapter.set_generate_sidetone()
+
+    @classmethod
+    def get_vail_paddles_reversed(cls):
+        # A Vail adapter's own Paddle Swap, Reverse (see
+        # VailAdapter.send_paddle_swap).
+        return Settings.main().getbool('Keyer', 'vail_paddles_reversed', False)
+
+    @classmethod
+    def set_vail_paddles_reversed(cls, reversed_):
+        Settings.main().put_save('Keyer', 'vail_paddles_reversed', reversed_)
+        VailAdapter.send_paddle_swap()
 
     @classmethod
     def vail_passthrough(cls):
