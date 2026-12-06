@@ -1,3 +1,69 @@
+v2.5-rc0:
+    List v2.5-rc0's changes in the User Manual
+       Control K4 Keying Settings, a Vail adapter's own Paddle Swap, its
+       Generate Sidetone and pitch, and a new Keying tab image.
+   
+    Add Control K4 Keying Settings to the CW Keying tab
+       As Control K4 Audio Settings: with No, the CW window's keying
+       settings, its APF and CW VOX are kept in the app alone. Sidetone
+       Volume, Keyer Speed, QSK and its Delay, CW Pitch, Key Down Initial
+       Delay, Paddle Swap and Weight, Main and Sub APF and CW VOX are no
+       longer sent to the K4, nor changed by what it reports. They are
+       saved, and taken from the K4 where the app has none yet. Changed
+       back to Yes, those the app has that differ from the K4's are sent
+       to it.
+       
+       Decode is left out: TD is the RTTY tab's as well, and the decoding
+       the K4's own.
+   
+    Send a Vail Audio Adapter's sidetone volume and pitch on CC64 and CC65
+       The sidetone level, in half dB steps below full scale, is now sent on
+       CC64 rather than CC8, and the pitch, in tens of Hz, on CC65 rather
+       than CC9. The original Vail adapter's pitch is still the note on CC2.
+   
+    Add a Paddle Swap for a Vail adapter's own keyer
+       On the Keying tab, above Vail Mode, out of Passthrough: Normal sends
+       the adapter CC3 0, B0 03 00, and Reverse CC3 0x40, B0 03 40. It is
+       saved, and sent again whenever the adapter is opened. In Passthrough
+       the app's keyer keys, and the Paddle Swap that follows the K4's own
+       orientation is shown instead.
+   
+    Set Generate Sidetone for a Vail Audio Adapter
+       A Vail Audio Adapter makes its own sidetone from its own keyer, and
+       the app's was heard with it. As one is plugged in, or its Vail Mode
+       is changed, Generate Sidetone is now set to No, and in Passthrough,
+       where the app's keyer keys and the adapter makes none, to Yes. It
+       can still be changed after.
+   
+    Rename "volume_product" to "vail_audio_adapter"
+       Tag vail adapters that include a programmable audio output with
+       "vail_audio_adapter", rather than the less-than-clear "volume_product".
+   
+    Forget the transverter bands' listeners after a restart
+       The Band dropdowns that show the transverter bands added themselves
+       to XvtrBands' listeners and were never taken off. After a restart
+       the dropdowns put in their place were added too, and the next report
+       of the bands called the deleted ones: RuntimeError, wrapped C/C++
+       object of type SteppedComboBox has been deleted.
+       
+       The bands found were kept as well, and found the same again they
+       reached none of the new dropdowns, which were left without them.
+       
+       XvtrBands.reset(), called in clean_up(), forgets both. The TCI
+       server, started once for as long as the app runs, keeps its own.
+   
+    Subscribe a panadapter's relay again after a restart
+       After a restart -- another K4 chosen, its password or address
+       changed, restart! -- the panadapter's VFO line stopped following the
+       frequency: reopened, it showed where the VFO was as it opened, and
+       stayed there while the K4 was tuned. clean_up() cancels every
+       subscription, and start() makes a new Server, but
+       PanadapterProcess.subscribed stayed True, so no window opened after
+       the restart subscribed again, and no FA; or FB; was relayed to it.
+       
+       clean_up() now sets it False again, and KeyerWarning's, which had
+       the same fault, so that each subscribes again when next needed.
+   
 v2.4:
     Date the User Manual for v2.4, with v2.4 screenshots
        Its first page gives November 19th as its date, for v2.4, which it
