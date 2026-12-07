@@ -6766,11 +6766,12 @@ class Panadapter(QDialog):
             Panadapter.waterfall_threshold_default_db,
             minimum=Panadapter.waterfall_threshold_choices_db[0],
             maximum=Panadapter.waterfall_threshold_choices_db[-1])
+        self.waterfall_threshold_combobox.setMaxVisibleItems(len(Panadapter.waterfall_threshold_choices_db))
         self.waterfall_threshold_combobox.setCurrentText(str(self.waterfall_threshold_db))
         self.waterfall_threshold_combobox.setToolTip(
             'How far above the noise, in dB, a signal has to be to show in\n'
             'yellow on the waterfall: lower shows weaker signals, higher\n'
-            'only the stronger ones.')
+            'only the stronger ones. 0 and below brighten the noise too.')
         waterfall_threshold_frame = self._combobox_group('WF', self.waterfall_threshold_combobox)
 
         span_fps_row = QWidget()
@@ -8807,7 +8808,10 @@ class Panadapter(QDialog):
     # are hardly changed. The trace and mini-pan are left as they were.
     waterfall_span_db = 56.0
     waterfall_threshold_position = 0.64
-    waterfall_threshold_choices_db = tuple(range(1, 11))
+    # Down to below the noise, for a brighter waterfall than 1 gives:
+    # at 0 the noise is where the yellow starts, and below it more and
+    # more of the noise is yellow.
+    waterfall_threshold_choices_db = tuple(range(-5, 11))
     waterfall_threshold_default_db = 6
 
     def _push_waterfall_row(self, data):
