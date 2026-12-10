@@ -1122,6 +1122,7 @@ class Server():
             lambda server: PanadapterProcess.restore_open_windows())
         self.subscribe_received_initial_parameters(BandScale.start)
         self.subscribe_received_initial_parameters(XvtrBands.start)
+        self.subscribe_received_initial_parameters(RemoteCwMonitor.start)
 
     def on_error_code(self, response):
         response = response.rstrip(';')
@@ -8855,6 +8856,109 @@ class BandScale():
         setting = cls.setting(cls.band)
         if Server.settings.get(Server.k4_section, setting) != str(scale):
             Server.settings.put_save(Server.k4_section, setting, str(scale))
+
+class RemoteCwMonitor():
+    # The K4's menu entry TX Monitor Level, Remote, set from the CW
+    # Sidetone Volume (ML0) while the mode is CW. Text the K4 sends for
+    # KY is keyed at the K4, and what a remote hears of it is at that
+    # menu's level, not ML0's. Outside CW the menu is put back to the
+    # operator's own level, which also sets what a remote hears of SSB.
+    #
+    # The menu's levels are ten times what they say: 3 sounds as loud
+    # as ML0 30. The K4's value is one more than the level, 1 being MON,
+    # and 0 is off.
+    menu = 114
+    level_scale = 10
+    server = None
+    following = False
+    sent = None         # the value last sent while following
+
+    @classmethod
+    def start(cls, server):
+        cls.server = server
+        cls.following = False
+        cls.sent = None
+        for cmd in ('ML0;', 'MD;', 'MD$;', 'FT;'):
+            server.subscribe_response(cmd, cls.on_change, send=False)
+        server.subscribe_response('ME;', cls.on_menu, send=False)
+        server.send_str(f'ME{cls.menu:04d};')
+        cls.update()
+
+    @classmethod
+    def stop(cls):
+        # On a restart or exit, while still connected: the operator's
+        # level put back, for the K4 to keep after the app is gone.
+        if cls.following:
+            cls.restore()
+
+    @classmethod
+    def own_value(cls):
+        return Server.settings.getint('Keyer', 'remote_monitor_menu_value', None,
+                                      minimum=0, maximum=61)
+
+    @staticmethod
+    def keyer_muted():
+        # The keyer mutes the menu itself in SSB, and ML0 in CW, while
+        # its own sidetone plays: neither 0 is a level to follow or keep.
+        keyer = Keyer.singleton
+        return keyer != None and keyer.sidetone_monitor_muted
+
+    @classmethod
+    def on_menu(cls, response):
+        try:
+            index, value = response[2:].rstrip(';').split('.', 1)
+            if int(index) != cls.menu:
+                return
+            value = int(value)
+        except ValueError:
+            return
+        if cls.following or cls.keyer_muted():
+            return
+        Server.settings.put_save('Keyer', 'remote_monitor_menu_value', str(value))
+        cls.update()
+
+    @classmethod
+    def on_change(cls, response=None):
+        cls.update()
+
+    @classmethod
+    def value(cls):
+        try:
+            ml = int(cls.server.k4_parameter('ML0'))
+        except (TypeError, ValueError):
+            return None
+        if ml <= 0:
+            return 0
+        return max(1, round(ml / cls.level_scale)) + 1
+
+    @classmethod
+    def update(cls):
+        server = cls.server
+        if server == None:
+            return
+        cw = server.tx_mode() in ('CW', 'CW-R')
+        if cw:
+            if cls.own_value() == None or cls.keyer_muted():
+                # The operator's level not known yet, until the K4
+                # answers the asking in start.
+                return
+            value = cls.value()
+            if value == None:
+                return
+            cls.following = True
+            if value != cls.sent:
+                cls.sent = value
+                server.send_str(f'ME{cls.menu:04d}.{value:04d};')
+        elif cls.following:
+            cls.restore()
+
+    @classmethod
+    def restore(cls):
+        cls.following = False
+        cls.sent = None
+        value = cls.own_value()
+        if value != None:
+            cls.server.send_str(f'ME{cls.menu:04d}.{value:04d};')
 
 class XvtrBands():
     # The K4's transverter bands, XVTR1 to XVTR12, which BN numbers 11
@@ -24919,6 +25023,11 @@ class Keyer():
                 self.remote_monitor_level = level
                 monitors.append((f'ME{self.remote_monitor_menu:04d}.',
                                  f'{int(level):04d}', '0000'))
+        elif not ssb and RemoteCwMonitor.following and RemoteCwMonitor.sent:
+            # In CW the menu follows ML0 (see RemoteCwMonitor), and is
+            # muted with it in case the K4 monitors the keying by it too.
+            monitors.append((f'ME{self.remote_monitor_menu:04d}.',
+                             f'{RemoteCwMonitor.sent:04d}', '0000'))
         with self.sidetone_monitor_mutex:
             held = [m[0] for m in self.muted_monitors]
             muted = [m for m in monitors if m[0] not in held]
@@ -25271,6 +25380,7 @@ def clean_up(exit=False):
     QApplication.instance().processEvents()
 
     server = Server.k4_server
+    RemoteCwMonitor.stop()
     server.cancel_k4_subscriptions()
     # Those that subscribe only the first time they are needed have to
     # again after a restart. The panadapter's relay, left thinking it
