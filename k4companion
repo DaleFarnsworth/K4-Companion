@@ -702,10 +702,6 @@ class Server():
     cat_version_number = 0
     cat_sequence_number = 0
     control_k4_audio_cmd_bases = ( 'AG', 'AG$', 'MG' )
-    # The CW window's keying settings, its APF and CW VOX: with Control
-    # K4 Keying Settings No, kept in the app (see set_control_k4_keying).
-    # SDC is QSK and its delay, as update_k4_parameter has the K4's SD.
-    control_k4_keying_cmd_bases = ('ML0', 'KS', 'SDC', 'CW', 'KZL', 'KP', 'VXC', 'AP', 'AP$')
     audio_version_number = 1
     # Only the hand-off from the socket to the decoder, which keeps up:
     # deep enough never to drop, since how much audio is held back is
@@ -1067,11 +1063,6 @@ class Server():
         self.partial_packet = None
         self.password = None
         self.control_k4_audio = Server.settings.getbool('Audio', 'control_k4_audio_settings')
-        self.control_k4_keying = Server.settings.getbool('Keyer', 'control_k4_keying_settings', True)
-        # The app's own keying settings, base -> parameter, sent to the K4
-        # when it is controlled again, and the K4's meanwhile.
-        self.local_keying = self.local_keying_from_settings()
-        self.k4_keying = {}
         self.audio_sequence_number = 0
         self.received_initial_parameters = False
         self.received_initial_parameters_callbacks = []
@@ -1585,16 +1576,6 @@ class Server():
             if self.is_directive(base):
                 self.directive(base, cmd)
                 continue
-            if not self.control_k4_keying and base in Server.control_k4_keying_cmd_bases:
-                param = cmd[len(base):]
-                # A query is still the K4's to answer, and is answered with
-                # the app's own (see receive_responses). Adjustments, + and
-                # the like, aren't kept.
-                if param == '':
-                    self.send_str(cmd + ';')
-                elif param[0] not in '+-/^>~\\':
-                    self.set_local_keying_parameter(base, param)
-                continue
             if base in ('TR', 'SDC', 'SDV', 'SDD', 'SB', 'TU', 'ME', 'FA', 'FB', 'IS', 'IS$', '!MACROS', '!SSTV', '!SSTV$', '!RTTY', '!RTTY$') + Server.control_k4_audio_cmd_bases:
                 if base == 'TR':
                     if cmd[2] == 'T':
@@ -1875,8 +1856,6 @@ class Server():
                     dprint1('{name}: received: {response};'.format(name=self.name, response=response))
             if not self.control_k4_audio and base in self.control_k4_audio_cmd_bases:
                 continue
-            if not self.control_k4_keying and self.receive_local_keying(base, response):
-                continue
             full_response = response
             response = response[len(base):]
             if (response == '?' and base not in self.ignored_errors
@@ -2077,74 +2056,6 @@ class Server():
 
     def set_control_k4_audio(self, val):
         self.control_k4_audio = val
-
-    @staticmethod
-    def keying_base_parameter(base, parameter):
-        # The base and parameter a keying setting is kept by: the K4's
-        # SD0/SD1 as update_k4_parameter has it, SDC with the QSK flag
-        # first.
-        if base in ('SD0', 'SD1') and len(parameter) > 0:
-            return base[0:2] + parameter[0], base[2] + parameter[1:]
-        return base, parameter
-
-    def local_keying_from_settings(self):
-        text = Server.settings.get('Keyer', 'local_keying_settings', '') or ''
-        local = {}
-        for response in text.split(';'):
-            base = cmd_base(response)
-            if base in Server.control_k4_keying_cmd_bases and len(response) > len(base):
-                local[base] = response[len(base):]
-        return local
-
-    def set_control_k4_keying(self, val):
-        if val == self.control_k4_keying:
-            return
-        self.control_k4_keying = val
-        if not val:
-            # Kept from here as they are now, the K4's as well as the app's.
-            for base in Server.control_k4_keying_cmd_bases:
-                parameter = self.k4_parameters.get(base)
-                if parameter != None:
-                    self.k4_keying[base] = parameter
-                    self.local_keying[base] = parameter
-            self.save_local_keying()
-        else:
-            # The app's sent to the K4, which has them from here.
-            cmds = ''.join(f'{base}{parameter};' for base, parameter in self.local_keying.items()
-                           if parameter != self.k4_keying.get(base))
-            self.k4_keying = {}
-            if cmds != '':
-                self.send_cmds(cmds)
-
-    def set_local_keying_parameter(self, base, parameter):
-        # Set in the app alone, the K4 left as it is.
-        self.local_keying[base] = parameter
-        self.save_local_keying()
-        self.update_k4_parameter(base, parameter)
-        TciServer.on_k4_response(base, parameter)
-
-    def save_local_keying(self):
-        text = ''.join(f'{base}{parameter};' for base, parameter in self.local_keying.items())
-        Server.settings.put_save('Keyer', 'local_keying_settings', text)
-
-    def receive_local_keying(self, base, response):
-        # A keying setting from the K4, while the app keeps its own: the
-        # K4's kept aside, and the app's in its place. One the app hasn't
-        # had yet is the K4's to start with. Whether it was taken.
-        parameter = response[len(base):]
-        base, parameter = self.keying_base_parameter(base, parameter)
-        if base not in Server.control_k4_keying_cmd_bases or parameter == '?':
-            return False
-        self.k4_keying[base] = parameter
-        local = self.local_keying.get(base)
-        if local == None:
-            self.local_keying[base] = parameter
-            self.save_local_keying()
-            return False
-        if self.k4_parameters.get(base) != local:
-            self.update_k4_parameter(base, local)
-        CatServer.on_k4_response(base, base + local)
-        return True
 
     def update_local_audio_parameters(self):
         responses = Audio.local_audio_responses()
@@ -18564,24 +18475,6 @@ class CW(Digital):
         keying_grid.addWidget(self.keying_settings_frame, 0, 0,
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
 
-    def k4_keying_control_setting(self):
-        # As Control K4 Audio Settings: No keeps this window's keying
-        # settings, its APF and CW VOX in the app, the K4's left as they
-        # are (see Server.control_k4_keying_cmd_bases).
-        current_value = 'Yes' if self.server.control_k4_keying else 'No'
-        return self._labeled_combobox('Control K4 Keying Settings?', ('Yes', 'No'),
-            current_value, self.on_k4_keying_control_combobox_changed,
-            justify='left', select_colors=True)
-
-    def on_k4_keying_control_combobox_changed(self, current_value):
-        if current_value == '':
-            return
-
-        setting = current_value == 'Yes'
-
-        Server.settings.put_save('Keyer', 'control_k4_keying_settings', setting)
-        self.server.set_control_k4_keying(setting)
-
     def keyer_device_type(self, typ=None):
         if typ != None:
             Settings.main().put_save('Keyer', 'device_type', typ)
@@ -18691,14 +18584,8 @@ class CW(Digital):
         self.keyer_mode_settings(frame)
         self.keyer_controls_settings(grid)
 
-        # Row 0, the top, with Control K4 Keying Settings above the device
-        # type: the rows under it are the device's, shown as it has them.
-        top_frame, top_grid = self._plain_frame()
-        grid.addWidget(top_frame, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        top_grid.addWidget(self.k4_keying_control_setting(), 0, 0,
-                           Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         keyer_device_type_frame = self.keyer_device_type_settings(frame)
-        top_grid.addWidget(keyer_device_type_frame, 1, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(keyer_device_type_frame, 0, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
 
         return frame
 
