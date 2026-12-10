@@ -1,3 +1,26 @@
+v2.5-rc1:
+    List v2.5-rc1's changes in the User Manual
+
+    Have the K4's remote monitor follow Sidetone Volume in CW
+       Text sent with KY is keyed at the K4, and what a remote hears of it
+       is set by the menu entry TX Monitor Level, Remote (0114), not by ML0:
+       the Sidetone Volume slider left a macro's echo as loud as it was.
+       
+       In CW and CW-R that menu entry is now set from ML0, a tenth of it, as
+       its levels sound ten times what they say. ML0 0 turns it off. Out of
+       CW, and on a restart or exit, the operator's own value is put back:
+       it is saved whenever the K4 reports it outside CW. The keyer mutes it
+       along with ML0 while the app's own sidetone plays.
+   
+    Revert "Add Control K4 Keying Settings to the CW Keying tab"
+       This reverts commit 4401e7ba33b261143d72fe5dd49670a1f754378b.
+   
+    Let the waterfall's WF setting go below 1 dB, down to -5
+       A user sometimes wanted a brighter waterfall than WF 1 gave. WF is
+       how far above the noise a signal has to be to show in yellow: at 0
+       the yellow starts at the noise, and below it more and more of the
+       noise is yellow too. The list shows all sixteen choices at once.
+   
 v2.5-rc0:
     List v2.5-rc0's changes in the User Manual
        Control K4 Keying Settings, a Vail adapter's own Paddle Swap, its
