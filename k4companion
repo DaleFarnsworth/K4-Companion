@@ -21074,7 +21074,7 @@ class VailAdapter():
             return
         if cls.midiout:
             cls.volume_sent = value
-        cls.send_message([0xB0, 64, value])
+        cls.send_message([0xB0, 7, value])
 
 # Not supported yet
 #    @classmethod
