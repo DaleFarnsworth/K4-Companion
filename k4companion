@@ -21017,11 +21017,10 @@ class VailAdapter():
         if not pitch:
             return
         pitch = int(pitch) * 10
-        if cls.vail_audio_adapter not in cls.output_port_name:
-            note = round(69 + 12 * math.log2(pitch/440))
-            cls.send_message([0xB0, 2, note])
-        else:
-            cls.send_message([0xB0, 65, pitch // 10])
+        # As a MIDI note on CC2, to every Vail adapter, the Vail Audio
+        # one included.
+        note = round(69 + 12 * math.log2(pitch/440))
+        cls.send_message([0xB0, 2, note])
 
     @classmethod
     def send_keyer_speed(cls):
