@@ -1123,6 +1123,7 @@ class Server():
         self.subscribe_received_initial_parameters(BandScale.start)
         self.subscribe_received_initial_parameters(XvtrBands.start)
         self.subscribe_received_initial_parameters(RemoteCwMonitor.start)
+        self.subscribe_received_initial_parameters(VailAdapter.start)
 
     def on_error_code(self, response):
         response = response.rstrip(';')
@@ -21039,6 +21040,32 @@ class VailAdapter():
         cls.send_message([0xB0, 3, 0x40 if Keyer.get_vail_paddles_reversed() else 0])
 
     @classmethod
+    def start(cls, server):
+        # On each connection, the subscriptions being cancelled on a
+        # restart.
+        server.subscribe_response('SDC;', cls.on_qsk_change, send=False)
+
+    @classmethod
+    def on_qsk_change(cls, response=None):
+        cls.send_qsk_delay()
+
+    @classmethod
+    def send_qsk_delay(cls):
+        # CC8 is a Vail Audio adapter's QSK delay in 20ms steps, 0 being
+        # QSK (full break-in). From the K4's SDC: QSK on or off, then the
+        # delay in hundredths of a second.
+        if cls.vail_audio_adapter not in cls.output_port_name or Server.k4_server == None:
+            return
+        param = Server.k4_server.k4_parameter('SDC') or ''
+        if len(param) < 4 or not param[:4].isdigit():
+            return
+        if param[0] == '1':
+            value = 0
+        else:
+            value = min(127, (int(param[1:4]) + 1) // 2)  # 10ms up to 20ms steps
+        cls.send_message([0xB0, 8, value])
+
+    @classmethod
     def send_keyer_mode(cls):
         for i, mode in enumerate(cls.keyer_modes):
             if mode == Keyer.vail_keyer_mode:
@@ -21089,6 +21116,7 @@ class VailAdapter():
         cls.send_keyer_mode()
         cls.send_paddle_swap()
         cls.send_volume()
+        cls.send_qsk_delay()
 #        cls.send_request_midi_timing()
 
     @classmethod
