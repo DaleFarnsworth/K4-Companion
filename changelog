@@ -1,3 +1,17 @@
+v2.5-rc2:
+    List v2.5-rc2's changes in the User Manual
+
+    Send a Vail Audio adapter the K4's QSK delay on CC8
+       In 20ms steps, the K4's 10ms steps rounded up, at most 127; 0 with
+       QSK on. Sent with the adapter's initial state and whenever the K4
+       reports SDC changed, only to an adapter whose name has Vail Audio.
+   
+    Change the Vail Audio sidetone volume cmd to CC7
+
+    Send a Vail Audio adapter its pitch as a note on CC2
+       As the original Vail adapter is sent it, in place of CC65. The
+       sidetone volume is still sent to a Vail Audio adapter on CC64.
+   
 v2.5-rc1:
     List v2.5-rc1's changes in the User Manual
 
