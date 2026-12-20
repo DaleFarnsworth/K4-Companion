@@ -1,3 +1,11 @@
+v2.5-rc3:
+    List v2.5-rc3's changes in the User Manual
+
+    Stop sending a Vail Audio adapter the K4's QSK delay on CC8
+       This reverts commit 675b6a4d. The adapter dropped its QSK delay
+       command, and CC8 now sets the adapter's sidetone pitch, so sending
+       the delay there would change the pitch.
+   
 v2.5-rc2:
     List v2.5-rc2's changes in the User Manual
 
