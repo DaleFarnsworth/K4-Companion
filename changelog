@@ -1,3 +1,11 @@
+v2.5-rc4:
+    List v2.5-rc4's changes in the User Manual
+
+    Send a Vail Audio adapter its sidetone pitch on CC8
+       This reverts commit 23ffa9e3, which sent it as a note on CC2, as the
+       original Vail adapter is sent it. A Vail Audio adapter takes its
+       pitch on CC8 now, in tens of Hz, where it was CC65.
+   
 v2.5-rc3:
     List v2.5-rc3's changes in the User Manual
 
